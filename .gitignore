@@ -1,0 +1,30 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+web-build/
+
+# Firebase
+.firebase/
+google-services.json
+GoogleService-Info.plist
+functions/lib/
+functions/node_modules/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Expo
+expo-env.d.ts

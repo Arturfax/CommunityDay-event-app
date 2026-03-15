@@ -1,0 +1,90 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isSpeaker() {
+      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'speaker';
+    }
+
+    function isOwner(uid) {
+      return isAuth() && request.auth.uid == uid;
+    }
+
+    // ─── Whitelist ───────────────────────────────────────────────────────────
+    match /whitelist/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ─── Users ───────────────────────────────────────────────────────────────
+    match /users/{uid} {
+      // Anyone can read basic profile (for connections, experts view)
+      allow read: if isAuth();
+      // User can write their own doc; admin can write any
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ─── Countries ───────────────────────────────────────────────────────────
+    match /countries/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ─── Lectures ─────────────────────────────────────────────────────────────
+    match /lectures/{lectureId} {
+      allow read: if isAuth();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ─── Votes ────────────────────────────────────────────────────────────────
+    match /votes/{voteId} {
+      allow read: if isAuth();
+      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuth() && resource.data.userId == request.auth.uid;
+      allow update: if false; // votes are immutable, only create/delete
+    }
+
+    // ─── Experts ─────────────────────────────────────────────────────────────
+    match /experts/{expertId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ─── Connections ─────────────────────────────────────────────────────────
+    match /connections/{connId} {
+      // Parties involved can read
+      allow read: if isAuth() &&
+        (resource.data.fromUserId == request.auth.uid ||
+         resource.data.toUserId == request.auth.uid);
+      // Sender can create
+      allow create: if isAuth() && request.resource.data.fromUserId == request.auth.uid;
+      // Recipient can update status; sender can delete (withdraw)
+      allow update: if isAuth() && resource.data.toUserId == request.auth.uid;
+      allow delete: if isAuth() && resource.data.fromUserId == request.auth.uid;
+    }
+
+    // ─── Notifications ────────────────────────────────────────────────────────
+    match /notifications/{notifId} {
+      allow read: if isAuth() && resource.data.userId == request.auth.uid;
+      allow write: if isAdmin(); // Cloud Functions write via admin SDK (bypasses these rules)
+    }
+
+    // ─── Interests ───────────────────────────────────────────────────────────
+    match /interests/{docId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+  }
+}
